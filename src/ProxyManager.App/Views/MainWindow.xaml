@@ -1,0 +1,276 @@
+<Window x:Class="ProxyManager.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:ProxyManager.Core.Models;assembly=ProxyManager.Core"
+        Title="Proxy Manager"
+        Width="980"
+        Height="640"
+        MinWidth="820"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBackgroundBrush}"
+        FontFamily="Segoe UI">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top status bar -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Status indicator dot -->
+                <Ellipse Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="#94A3B8" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                    <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+
+                <!-- Connection summary -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock Text="Локальный мост: " FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding BridgeEndpointDisplay}" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,16,0" />
+                        <TextBlock Text="{Binding TrafficSummary}" FontSize="12"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,16,0" />
+                        <TextBlock Text="{Binding SystemProxySummary}" FontSize="12"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Main Connect / Disconnect button -->
+                <Button Grid.Column="2"
+                        Content="{Binding ConnectButtonText}"
+                        Command="{Binding ToggleConnectionCommand}"
+                        MinWidth="136"
+                        Height="38"
+                        VerticalAlignment="Center">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Main tabs -->
+        <TabControl Grid.Row="1">
+            <!-- Profiles tab -->
+            <TabItem Header="Профили">
+                <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Toolbar -->
+                        <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                <Button Content="Добавить" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="AddProfile_Click" />
+                                <Button Content="Изменить" Margin="0,0,6,0" Click="EditProfile_Click" />
+                                <Button Content="Дублировать" Command="{Binding DuplicateProfileCommand}" Margin="0,0,6,0" />
+                                <Button Content="Удалить" Command="{Binding DeleteProfileCommand}" Margin="0,0,12,0" />
+                                <Button Content="Проверить" Command="{Binding CheckSelectedCommand}" Margin="0,0,6,0" />
+                                <Button Content="Проверить все" Command="{Binding CheckAllCommand}" Margin="0,0,12,0" />
+                                <Button Content="Импорт / Экспорт" Click="ImportExport_Click" />
+                            </StackPanel>
+
+                            <Grid HorizontalAlignment="Right" Width="210" Margin="12,0,0,0">
+                                <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Поиск по имени, адресу, протоколу или логину" />
+                            </Grid>
+                        </DockPanel>
+
+                        <!-- Profiles DataGrid -->
+                        <DataGrid x:Name="ProfilesGrid"
+                                  Grid.Row="1"
+                                  ItemsSource="{Binding ProfilesView}"
+                                  SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                  IsReadOnly="True"
+                                  MouseDoubleClick="ProfilesGrid_MouseDoubleClick">
+                            <DataGrid.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Подключить / Переключить" Command="{Binding ConnectSelectedCommand}" />
+                                    <MenuItem Header="Отключить" Command="{Binding DisconnectCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Изменить..." Click="EditProfile_Click" />
+                                    <MenuItem Header="Дублировать" Command="{Binding DuplicateProfileCommand}" />
+                                    <MenuItem Header="Проверить" Command="{Binding CheckSelectedCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Удалить" Command="{Binding DeleteProfileCommand}" />
+                                </ContextMenu>
+                            </DataGrid.ContextMenu>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="" Binding="{Binding ActiveBadge}" Width="88">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Название" Binding="{Binding Name}" Width="190" />
+                                <DataGridTextColumn Header="Протокол" Binding="{Binding ProtocolDisplay}" Width="85" />
+                                <DataGridTextColumn Header="Сервер" Binding="{Binding EndpointDisplay}" Width="180" />
+                                <DataGridTextColumn Header="Авторизация" Binding="{Binding AuthDisplay}" Width="140" />
+                                <DataGridTextColumn Header="Статус / Пинг" Binding="{Binding StatusDisplay}" Width="130">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="{x:Static models:ProxyHealthStatus.Online}">
+                                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="{x:Static models:ProxyHealthStatus.AuthFailed}">
+                                                    <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="{x:Static models:ProxyHealthStatus.Unreachable}">
+                                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Внешний IP" Binding="{Binding ExternalIpDisplay}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Border>
+            </TabItem>
+
+            <!-- Settings & Bypass tab -->
+            <TabItem Header="Настройки и исключения">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="260" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Локальный порт прокси-моста" VerticalAlignment="Center" Margin="0,0,0,10" />
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBox Text="{Binding LocalPort, UpdateSourceTrigger=PropertyChanged}" Width="110" />
+                                    <TextBlock Text="  (127.0.0.1:&lt;порт&gt;, по умолчанию 18080)" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="URL для проверки прокси" VerticalAlignment="Center" Margin="0,0,0,10" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding HealthCheckUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Таймаут проверки (сек.)" VerticalAlignment="Center" Margin="0,0,0,10" />
+                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding HealthCheckTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}"
+                                         Width="110" HorizontalAlignment="Left" Margin="0,0,0,10" />
+
+                                <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,4,0,0">
+                                    <CheckBox Content="Сворачивать в системный трей при закрытии окна"
+                                              IsChecked="{Binding MinimizeToTrayOnClose}" Margin="0,0,0,8" />
+                                    <CheckBox Content="Автоматически подключаться к последнему профилю при запуске"
+                                              IsChecked="{Binding AutoConnectLastProfile}" Margin="0,0,0,8" />
+                                    <CheckBox Content="Запускать вместе с Windows (свёрнуто в трей)"
+                                              IsChecked="{Binding StartWithWindows}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="Список исключений (Bypass)" FontSize="14" FontWeight="SemiBold" DockPanel.Dock="Left" VerticalAlignment="Center" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="Добавить локальные сети" Command="{Binding AddLocalNetworksBypassCommand}" Margin="0,0,6,0" />
+                                        <Button Content="Сбросить по умолчанию" Command="{Binding ResetBypassDefaultCommand}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Text="Указывайте адреса через точку с запятой, запятую или с новой строки. Поддерживаются * (например *.local, 192.168.*), CIDR (10.0.0.0/8) и &lt;local&gt;."
+                                           FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <TextBox Text="{Binding BypassList, UpdateSourceTrigger=PropertyChanged}"
+                                         Height="110"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         VerticalContentAlignment="Top"
+                                         FontFamily="Consolas" />
+                            </StackPanel>
+                        </Border>
+
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left"
+                                    Content="Сбросить системный прокси Windows"
+                                    Style="{StaticResource DangerButton}"
+                                    Command="{Binding ForceDisableSystemProxyCommand}" />
+                            <Button DockPanel.Dock="Right"
+                                    HorizontalAlignment="Right"
+                                    Content="Сохранить настройки"
+                                    Style="{StaticResource PrimaryButton}"
+                                    MinWidth="170"
+                                    Command="{Binding SaveSettingsCommand}" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Log tab -->
+            <TabItem Header="Журнал">
+                <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
+                            <Button Content="Копировать" Margin="0,0,6,0" Click="CopyLog_Click" />
+                            <Button Content="Очистить" Command="{Binding ClearLogCommand}" />
+                        </StackPanel>
+                        <TextBox x:Name="LogTextBox"
+                                 Grid.Row="1"
+                                 Text="{Binding LogText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 FontFamily="Consolas"
+                                 FontSize="12"
+                                 Background="#0F172A"
+                                 Foreground="#E2E8F0"
+                                 BorderBrush="#1E293B" />
+                    </Grid>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
