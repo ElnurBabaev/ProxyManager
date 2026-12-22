@@ -58,13 +58,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _systemProxyService = systemProxyService ?? throw new ArgumentNullException(nameof(systemProxyService));
         _startupService = startupService ?? throw new ArgumentNullException(nameof(startupService));
-        _dispatcher = Application.Current.Dispatcher;
+        _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         _store.WarningOccurred += AppendLog;
 
         Profiles = new ObservableCollection<ProxyProfileItemViewModel>();
         ProfilesView = CollectionViewSource.GetDefaultView(Profiles);
         ProfilesView.Filter = FilterProfile;
+
+        ToggleConnectionCommand = new AsyncRelayCommand(ToggleConnectionAsync);
+        ConnectSelectedCommand = new AsyncRelayCommand(ConnectSelectedAsync, () => SelectedProfile is not null);
+        DisconnectCommand = new AsyncRelayCommand(DisconnectAsync, () => IsConnected);
+        DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => SelectedProfile is not null);
+        DuplicateProfileCommand = new RelayCommand(DuplicateSelectedProfile, () => SelectedProfile is not null);
+        CheckSelectedCommand = new AsyncRelayCommand(CheckSelectedAsync, () => SelectedProfile is not null && !SelectedProfile.IsChecking);
+        CheckAllCommand = new AsyncRelayCommand(CheckAllAsync, () => Profiles.Count > 0 && !IsCheckingAll);
+        SaveSettingsCommand = new RelayCommand(SaveSettings);
+        ResetBypassDefaultCommand = new RelayCommand(() => BypassList = AppSettings.DefaultBypassList);
+        AddLocalNetworksBypassCommand = new RelayCommand(AddLocalNetworksToBypass);
+        ForceDisableSystemProxyCommand = new RelayCommand(ForceDisableSystemProxy);
+        ClearLogCommand = new RelayCommand(ClearLog);
 
         _settings = _store.LoadSettings();
         LoadSettingsIntoFields(_settings);
@@ -81,23 +94,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SelectedProfile ??= Profiles.FirstOrDefault();
 
         RefreshSystemProxySummary();
+        RaiseSelectionDependentCommands();
+        CheckAllCommand.RaiseCanExecuteChanged();
 
         _statsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _statsTimer.Tick += (_, _) => UpdateStats();
         _statsTimer.Start();
-
-        ToggleConnectionCommand = new AsyncRelayCommand(ToggleConnectionAsync);
-        ConnectSelectedCommand = new AsyncRelayCommand(ConnectSelectedAsync, () => SelectedProfile is not null);
-        DisconnectCommand = new AsyncRelayCommand(DisconnectAsync, () => IsConnected);
-        DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => SelectedProfile is not null);
-        DuplicateProfileCommand = new RelayCommand(DuplicateSelectedProfile, () => SelectedProfile is not null);
-        CheckSelectedCommand = new AsyncRelayCommand(CheckSelectedAsync, () => SelectedProfile is not null && !SelectedProfile.IsChecking);
-        CheckAllCommand = new AsyncRelayCommand(CheckAllAsync, () => Profiles.Count > 0 && !IsCheckingAll);
-        SaveSettingsCommand = new RelayCommand(SaveSettings);
-        ResetBypassDefaultCommand = new RelayCommand(() => BypassList = AppSettings.DefaultBypassList);
-        AddLocalNetworksBypassCommand = new RelayCommand(AddLocalNetworksToBypass);
-        ForceDisableSystemProxyCommand = new RelayCommand(ForceDisableSystemProxy);
-        ClearLogCommand = new RelayCommand(ClearLog);
 
         AppendLog("Proxy Manager запущен.");
     }
@@ -140,7 +142,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 OnPropertyChanged(nameof(ConnectButtonText));
                 OnPropertyChanged(nameof(BridgeEndpointDisplay));
-                DisconnectCommand.RaiseCanExecuteChanged();
+                DisconnectCommand?.RaiseCanExecuteChanged();
                 StateChanged?.Invoke();
             }
         }
@@ -153,7 +155,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isCheckingAll, value))
             {
-                CheckAllCommand.RaiseCanExecuteChanged();
+                CheckAllCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -491,6 +493,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void AppendLog(string message)
     {
+        message ??= string.Empty;
         var formatted = message.StartsWith('[') ? message : $"[{DateTime.Now:HH:mm:ss}] {message}";
 
         void Apply()
@@ -762,9 +765,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         var query = SearchQuery.Trim();
-        return item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-               item.EndpointDisplay.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-               item.ProtocolDisplay.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        return (item.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+               (item.EndpointDisplay?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+               (item.ProtocolDisplay?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                (item.Model.Username?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                (item.Model.LastExternalIp?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
     }
@@ -794,10 +797,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RaiseSelectionDependentCommands()
     {
-        ConnectSelectedCommand.RaiseCanExecuteChanged();
-        DeleteProfileCommand.RaiseCanExecuteChanged();
-        DuplicateProfileCommand.RaiseCanExecuteChanged();
-        CheckSelectedCommand.RaiseCanExecuteChanged();
+        ConnectSelectedCommand?.RaiseCanExecuteChanged();
+        DeleteProfileCommand?.RaiseCanExecuteChanged();
+        DuplicateProfileCommand?.RaiseCanExecuteChanged();
+        CheckSelectedCommand?.RaiseCanExecuteChanged();
     }
 
     private static string FormatBytes(long bytes)

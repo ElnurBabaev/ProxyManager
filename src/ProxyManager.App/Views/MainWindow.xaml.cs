@@ -13,12 +13,13 @@ public partial class MainWindow : Window
 
     public MainWindow(MainViewModel viewModel)
     {
-        InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        InitializeComponent();
         DataContext = _viewModel;
     }
 
     public event Action? HiddenToTray;
+    public event Action? CloseExitRequested;
 
     public void AllowClose() => _allowClose = true;
 
@@ -34,12 +35,17 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!_allowClose && _viewModel.MinimizeToTrayOnClose)
+        if (!_allowClose)
         {
-            e.Cancel = true;
-            Hide();
-            HiddenToTray?.Invoke();
-            return;
+            if (_viewModel.MinimizeToTrayOnClose)
+            {
+                e.Cancel = true;
+                Hide();
+                HiddenToTray?.Invoke();
+                return;
+            }
+
+            CloseExitRequested?.Invoke();
         }
 
         base.OnClosing(e);
@@ -92,7 +98,7 @@ public partial class MainWindow : Window
     private void ImportExport_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new ImportExportWindow(
-            _viewModel.GetAllProfileModels(),
+            () => _viewModel.GetAllProfileModels(),
             imported => _viewModel.AddImportedProfiles(imported))
         {
             Owner = this

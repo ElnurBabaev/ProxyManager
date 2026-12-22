@@ -79,6 +79,7 @@ public partial class App : Application
                 "Proxy Manager",
                 "Приложение продолжает работать в системном трее.");
         };
+        _mainWindow.CloseExitRequested += ExitApplication;
 
         UpdateTrayState();
 
@@ -135,8 +136,14 @@ public partial class App : Application
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         _mainViewModel?.ShutdownSynchronously();
+        var logPath = TryWriteCrashLog("DispatcherUnhandledException", e.Exception);
+        var details = e.Exception.InnerException is not null
+            ? $"{e.Exception.GetType().Name}: {e.Exception.Message}\nВнутренняя ошибка: {e.Exception.InnerException.GetType().Name}: {e.Exception.InnerException.Message}"
+            : $"{e.Exception.GetType().Name}: {e.Exception.Message}";
+        var logHint = logPath is not null ? $"\n\nПодробности записаны в:\n{logPath}" : string.Empty;
+
         MessageBox.Show(
-            $"Произошла критическая ошибка:\n{e.Exception.Message}\n\nСистемный прокси Windows восстановлен.",
+            $"Произошла критическая ошибка:\n{details}{logHint}\n\nСистемный прокси Windows восстановлен.",
             "Proxy Manager",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
@@ -147,6 +154,29 @@ public partial class App : Application
     private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         _mainViewModel?.ShutdownSynchronously();
+        if (e.ExceptionObject is Exception ex)
+        {
+            TryWriteCrashLog("DomainUnhandledException", ex);
+        }
+    }
+
+    private static string? TryWriteCrashLog(string source, Exception exception)
+    {
+        try
+        {
+            var dataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ProxyManager");
+            Directory.CreateDirectory(dataDir);
+            var logPath = Path.Combine(dataDir, "crash.log");
+            var entry = $"=== {DateTimeOffset.Now:O} [{source}] ==={Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}";
+            File.AppendAllText(logPath, entry);
+            return logPath;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void CleanupResources()

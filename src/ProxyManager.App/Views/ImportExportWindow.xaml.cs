@@ -13,16 +13,16 @@ namespace ProxyManager.App.Views;
 
 public partial class ImportExportWindow : Window
 {
-    private readonly IReadOnlyList<ProxyProfile> _existingProfiles;
+    private readonly Func<IReadOnlyList<ProxyProfile>> _getProfiles;
     private readonly Action<IReadOnlyList<ProxyProfile>> _onImported;
 
     public ImportExportWindow(
-        IReadOnlyList<ProxyProfile> existingProfiles,
+        Func<IReadOnlyList<ProxyProfile>> getProfiles,
         Action<IReadOnlyList<ProxyProfile>> onImported)
     {
-        InitializeComponent();
-        _existingProfiles = existingProfiles ?? throw new ArgumentNullException(nameof(existingProfiles));
+        _getProfiles = getProfiles ?? throw new ArgumentNullException(nameof(getProfiles));
         _onImported = onImported ?? throw new ArgumentNullException(nameof(onImported));
+        InitializeComponent();
 
         DefaultProtocolCombo.ItemsSource = new[]
         {
@@ -135,7 +135,7 @@ public partial class ImportExportWindow : Window
 
         var format = ExportFormatCombo.SelectedValue is ProxyExportFormat f ? f : ProxyExportFormat.ColonDelimited;
         var includePasswords = IncludePasswordsCheck.IsChecked == true;
-        ExportTextBox.Text = ProxyListSerializer.Export(_existingProfiles, format, includePasswords);
+        ExportTextBox.Text = ProxyListSerializer.Export(_getProfiles(), format, includePasswords);
     }
 
     private sealed record ProtocolItem(ProxyProtocol Value, string Label);

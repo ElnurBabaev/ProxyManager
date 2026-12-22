@@ -114,14 +114,19 @@
                                   MouseDoubleClick="ProfilesGrid_MouseDoubleClick">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Подключить / Переключить" Command="{Binding ConnectSelectedCommand}" />
-                                    <MenuItem Header="Отключить" Command="{Binding DisconnectCommand}" />
+                                    <MenuItem Header="Подключить / Переключить"
+                                              Command="{Binding PlacementTarget.DataContext.ConnectSelectedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="Отключить"
+                                              Command="{Binding PlacementTarget.DataContext.DisconnectCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                     <Separator />
                                     <MenuItem Header="Изменить..." Click="EditProfile_Click" />
-                                    <MenuItem Header="Дублировать" Command="{Binding DuplicateProfileCommand}" />
-                                    <MenuItem Header="Проверить" Command="{Binding CheckSelectedCommand}" />
+                                    <MenuItem Header="Дублировать"
+                                              Command="{Binding PlacementTarget.DataContext.DuplicateProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="Проверить"
+                                              Command="{Binding PlacementTarget.DataContext.CheckSelectedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                     <Separator />
-                                    <MenuItem Header="Удалить" Command="{Binding DeleteProfileCommand}" />
+                                    <MenuItem Header="Удалить"
+                                              Command="{Binding PlacementTarget.DataContext.DeleteProfileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>

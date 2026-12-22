@@ -20,8 +20,8 @@ public partial class ProfileEditorWindow : Window
         ProxyProfile? existingProfile,
         Func<ProxyProfile, CancellationToken, Task<ProxyCheckResult>> checkHandler)
     {
-        InitializeComponent();
         _checkHandler = checkHandler ?? throw new ArgumentNullException(nameof(checkHandler));
+        InitializeComponent();
 
         ProtocolCombo.ItemsSource = new[]
         {
